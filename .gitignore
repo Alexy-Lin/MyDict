@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+
+# Build outputs and packages (distributed via GitHub Releases)
+dist/
+
+# Dictionary source and generated database (see README to rebuild)
+data_src/
+src/MyDict/Data/dict.db
