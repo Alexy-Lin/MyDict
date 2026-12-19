@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MyDict.Services.Translation;
 
 namespace MyDict.Services;
 
@@ -27,6 +28,57 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     public bool CloseHintShown { get; set; }
     public List<string> History { get; set; } = new();
+
+    // Full-text translation. The DeepSeek API key is deliberately NOT a setting: it lives in SecretStore.
+    private TranslationEngine _translationEngine = TranslationEngine.Microsoft;
+    private TranslationDirection _translationDirection = TranslationDirection.Auto;
+    private bool _microsoftConsent;
+    private bool _deepSeekConsent;
+    private decimal _deepSeekMonthlyBudgetCny = 10m;
+    private string? _deepSeekSpentMonth;
+    private decimal _deepSeekSpentCny;
+
+    public TranslationEngine TranslationEngine { get => _translationEngine; set => Set(ref _translationEngine, value); }
+    public TranslationDirection TranslationDirection { get => _translationDirection; set => Set(ref _translationDirection, value); }
+
+    /// <summary>The user agreed that selected text may be sent to Microsoft. Revocable in settings.</summary>
+    public bool MicrosoftConsent { get => _microsoftConsent; set => Set(ref _microsoftConsent, value); }
+
+    /// <summary>The user agreed that selected text may be sent to DeepSeek. Revocable in settings.</summary>
+    public bool DeepSeekConsent { get => _deepSeekConsent; set => Set(ref _deepSeekConsent, value); }
+
+    public decimal DeepSeekMonthlyBudgetCny
+    {
+        get => _deepSeekMonthlyBudgetCny;
+        set => Set(ref _deepSeekMonthlyBudgetCny, Math.Clamp(Math.Round(value, 2), 0m, 10000m));
+    }
+
+    /// <summary>Month ("yyyy-MM") that <see cref="DeepSeekSpentCny"/> belongs to.</summary>
+    public string? DeepSeekSpentMonth { get => _deepSeekSpentMonth; set => Set(ref _deepSeekSpentMonth, value); }
+
+    /// <summary>Estimated DeepSeek spend for <see cref="DeepSeekSpentMonth"/>, from API usage (the bill is authoritative).</summary>
+    public decimal DeepSeekSpentCny { get => _deepSeekSpentCny; set => Set(ref _deepSeekSpentCny, Math.Max(0m, value)); }
+
+    private static string MonthKey(DateTime now) => now.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+
+    public decimal DeepSeekSpentThisMonth(DateTime now) => DeepSeekSpentMonth == MonthKey(now) ? DeepSeekSpentCny : 0m;
+
+    public void AddDeepSeekCost(decimal cost, DateTime now)
+    {
+        string month = MonthKey(now);
+        decimal current = DeepSeekSpentThisMonth(now);
+        DeepSeekSpentMonth = month;
+        DeepSeekSpentCny = current + cost;
+    }
+
+    public bool HasConsent(TranslationEngine engine) =>
+        engine == TranslationEngine.DeepSeek ? DeepSeekConsent : MicrosoftConsent;
+
+    public void SetConsent(TranslationEngine engine, bool value)
+    {
+        if (engine == TranslationEngine.DeepSeek) DeepSeekConsent = value;
+        else MicrosoftConsent = value;
+    }
 
     public void AddHistory(string word)
     {

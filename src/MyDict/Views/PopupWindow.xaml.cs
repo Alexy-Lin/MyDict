@@ -17,6 +17,11 @@ public partial class PopupWindow : Window
     {
         InitializeComponent();
         Card.WordRequested += word => App.Instance.ShowPopupForWord(word);
+        TransCard.SettingsRequested += () =>
+        {
+            Hide();
+            App.Instance.ShowSettings();
+        };
         SizeChanged += (_, _) =>
         {
             if (IsVisible && !_positioning) Reposition();
@@ -25,12 +30,36 @@ public partial class PopupWindow : Window
 
     public bool IsPinned => PinButton.IsChecked == true;
 
+    public bool IsShowingTranslation => TransCard.Visibility == Visibility.Visible;
+
     public string? CurrentWord => (Card.DataContext as WordView) is { Found: true } v ? v.Word : null;
 
     /// <summary>Shows the card near the given screen point (physical pixels).</summary>
     public void ShowAt(WordView view, POINT anchor)
     {
+        ShowWordCard(view);
+        Present(anchor);
+    }
+
+    /// <summary>Shows the full-text translation card near the given point and starts translating.</summary>
+    public void ShowTranslationAt(string text, POINT anchor)
+    {
+        Card.Visibility = Visibility.Collapsed;
+        TransCard.Visibility = Visibility.Visible;
+        TransCard.Translate(text, Services.Translation.TranslationDirection.Auto);
+        Present(anchor);
+    }
+
+    private void ShowWordCard(WordView view)
+    {
+        TransCard.Clear();
+        TransCard.Visibility = Visibility.Collapsed;
+        Card.Visibility = Visibility.Visible;
         Card.DataContext = view;
+    }
+
+    private void Present(POINT anchor)
+    {
         if (!IsVisible || !IsPinned)
         {
             _anchor = anchor;
@@ -50,7 +79,7 @@ public partial class PopupWindow : Window
     /// <summary>Replaces the content in place (e.g. when clicking a related word).</summary>
     public void Update(WordView view)
     {
-        Card.DataContext = view;
+        ShowWordCard(view);
         UpdateLayout();
     }
 
@@ -115,6 +144,13 @@ public partial class PopupWindow : Window
 
     private void Open_Click(object sender, RoutedEventArgs e)
     {
+        if (IsShowingTranslation)
+        {
+            string? source = TransCard.CurrentSource;
+            Hide();
+            App.Instance.ShowMainWindowTranslate(source);
+            return;
+        }
         string? word = CurrentWord;
         Hide();
         App.Instance.ShowMainWindow(word);

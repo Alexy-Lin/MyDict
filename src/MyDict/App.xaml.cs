@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Security.Principal;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,6 +12,7 @@ using H.NotifyIcon.Core;
 using Microsoft.Win32;
 using MyDict.Models;
 using MyDict.Services;
+using MyDict.Services.Translation;
 using MyDict.Views;
 using Wpf.Ui.Appearance;
 using static MyDict.Native.NativeMethods;
@@ -39,6 +41,9 @@ public partial class App : Application
     public AppSettings Settings { get; private set; } = null!;
     public DictionaryService Dictionary { get; private set; } = null!;
     public SpeechService Speech { get; } = new();
+    public SecretStore Secrets { get; } = new(SecretStore.DefaultPath);
+    public TranslationService Translation { get; private set; } = null!;
+    private HttpClient? _http;
     public int WordCount { get; private set; }
     public bool IsExiting { get; private set; }
 
@@ -88,6 +93,11 @@ public partial class App : Application
         Settings.RunAtStartup = StartupService.IsEnabled();
         Settings.PropertyChanged += Settings_PropertyChanged;
 
+        _http = new HttpClient();
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("MyDict/1.2");
+        Translation = new TranslationService(
+            new MicrosoftEdgeTranslator(_http),
+            new DeepSeekTranslator(_http, () => Secrets.Load() ?? ""));
         ApplicationThemeManager.ApplySystemTheme(true);
         SystemEvents.UserPreferenceChanged += SystemEvents_UserPreferenceChanged;
 
@@ -248,6 +258,13 @@ public partial class App : Application
         if (!string.IsNullOrWhiteSpace(word)) _main.ShowWord(word);
     }
 
+    /// <summary>Opens the main window on the translation page with the given text (not translated automatically).</summary>
+    public void ShowMainWindowTranslate(string? text)
+    {
+        ShowMainWindow();
+        _main?.ShowTranslatePage(text);
+    }
+
     public void OnMainWindowHidden()
     {
         if (Settings.CloseHintShown) return;
@@ -283,8 +300,18 @@ public partial class App : Application
         if (string.IsNullOrWhiteSpace(text))
         {
             _popup.ShowAt(WordView.Message("没有获取到选中的文字",
-                $"请先用鼠标选中一个英文单词，再快速按两下 {Settings.HotkeyKey}。"), pt);
+                $"请先用鼠标选中英文单词，或整句、整段文字，再快速按两下 {Settings.HotkeyKey}。"), pt);
             return;
+        }
+        switch (TextRouter.Classify(text))
+        {
+            case SelectionKind.FullText:
+                _popup.ShowTranslationAt(text, pt);
+                return;
+            case SelectionKind.EnglishTerm when TextRouter.IsPhrase(text) && Dictionary.Lookup(text) is { Found: false }:
+                // A phrase the dictionary doesn't know: translate with the engine the user chose.
+                _popup.ShowTranslationAt(text, pt);
+                return;
         }
         ShowLookupPopup(text, pt, showNotFound: true);
     }
@@ -360,6 +387,7 @@ public partial class App : Application
         _hooks?.Dispose();
         _clipboard?.Dispose();
         Speech.Dispose();
+        _http?.Dispose();
         Settings?.Save();
         Dictionary?.Dispose();
         _showEvent?.Set();
@@ -380,7 +408,7 @@ public partial class App : Application
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
-            File.AppendAllText(LogPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
+            File.AppendAllText(LogPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {LogRedactor.Redact(ex.ToString())}\n\n");
         }
         catch { }
     }

@@ -66,6 +66,19 @@ internal static class DebugSnapshot
         foreach (Window w in app.Windows)
             if (w is SettingsWindow s) Save(s, Path.Combine(dir, "4-settings.png"));
 
+        main.ShowTranslatePage("Hello world. This is a test of full-text translation.");
+        await Task.Delay(500);
+        Save(main, Path.Combine(dir, "5-translate.png"));
+
+        // Only while consent is missing, so the gate stops before any network request.
+        if (!app.Settings.HasConsent(app.Settings.TranslationEngine))
+        {
+            popup.ShowTranslationAt("Hello world. This is a test.", new POINT { X = 200, Y = 200 });
+            await Task.Delay(500);
+            Save(popup, Path.Combine(dir, "6-popup-consent.png"));
+            popup.Hide();
+        }
+
         app.ExitApp();
     }
 

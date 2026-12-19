@@ -44,7 +44,10 @@
                 </DockPanel>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12" Padding="18,0,18,0">
-                    <views:WordCard x:Name="Card" TitleSize="22" BodySize="14" />
+                    <Grid>
+                        <views:WordCard x:Name="Card" TitleSize="22" BodySize="14" />
+                        <views:TranslationCard x:Name="TransCard" ShowSource="True" Visibility="Collapsed" Margin="0,2,0,0" />
+                    </Grid>
                 </ScrollViewer>
             </Grid>
         </Border>

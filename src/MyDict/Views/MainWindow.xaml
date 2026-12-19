@@ -3,6 +3,7 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:views="clr-namespace:MyDict.Views"
+                 xmlns:tr="clr-namespace:MyDict.Services.Translation"
                  Title="MyDict 英汉词典"
                  Width="460" Height="660" MinWidth="380" MinHeight="460"
                  WindowStartupLocation="CenterScreen"
@@ -29,6 +30,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <ui:TextBox x:Name="SearchBox" Grid.Column="0" FontSize="15"
                         PlaceholderText="输入英文或中文，回车查询"
@@ -39,7 +41,12 @@
                     <ui:SymbolIcon Symbol="Search24" />
                 </ui:TextBox.Icon>
             </ui:TextBox>
-            <ui:Button Grid.Column="1" Margin="8,0,0,0" Width="38" Height="38" Padding="0"
+            <TextBlock x:Name="TranslateTitle" Grid.Column="0" Text="全文翻译 · 中英互译" FontSize="16" FontWeight="SemiBold"
+                       VerticalAlignment="Center" Margin="4,0,0,0" Style="{StaticResource PrimaryText}" Visibility="Collapsed" />
+            <ui:Button x:Name="ModeButton" Grid.Column="1" Margin="8,0,0,0" Width="38" Height="38" Padding="0"
+                       Appearance="Transparent" BorderThickness="0" ToolTip="全文翻译" Click="Mode_Click"
+                       Icon="{ui:SymbolIcon Translate24}" />
+            <ui:Button Grid.Column="2" Margin="4,0,0,0" Width="38" Height="38" Padding="0"
                        Appearance="Transparent" BorderThickness="0" ToolTip="设置" Click="Settings_Click"
                        Icon="{ui:SymbolIcon Settings24}" />
         </Grid>
@@ -50,7 +57,7 @@
                 <StackPanel>
                     <Border Style="{StaticResource CardBorder}">
                         <StackPanel>
-                            <TextBlock Text="三种查词方式" FontWeight="SemiBold" FontSize="14" Style="{StaticResource PrimaryText}" Margin="0,0,0,8" />
+                            <TextBlock Text="使用方式" FontWeight="SemiBold" FontSize="14" Style="{StaticResource PrimaryText}" Margin="0,0,0,8" />
                             <DockPanel Margin="0,3">
                                 <ui:SymbolIcon Symbol="Keyboard24" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                                 <TextBlock Style="{StaticResource PrimaryText}" FontSize="13" Text="在上方输入英文或中文，回车查询" VerticalAlignment="Center" />
@@ -63,6 +70,10 @@
                                 <ui:SymbolIcon Symbol="ClipboardPaste24" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                                 <TextBlock Style="{StaticResource PrimaryText}" FontSize="13" VerticalAlignment="Center"
                                            Text="打开下方“剪贴板监控”，复制英文单词即自动查询" />
+                            </DockPanel>
+                            <DockPanel Margin="0,3">
+                                <ui:SymbolIcon Symbol="Translate24" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                <TextBlock x:Name="TranslateTip" Style="{StaticResource PrimaryText}" FontSize="13" VerticalAlignment="Center" />
                             </DockPanel>
                         </StackPanel>
                     </Border>
@@ -96,6 +107,50 @@
                     <views:WordCard x:Name="ResultCard" />
                 </ScrollViewer>
             </Border>
+
+            <!-- Full-text translation -->
+            <Grid x:Name="TranslatePanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <ui:TextBox x:Name="TranslateInput" Grid.Row="0" FontSize="14" MinHeight="120" MaxHeight="220"
+                            AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                            VerticalScrollBarVisibility="Auto" ClearButtonEnabled="True"
+                            PlaceholderText="输入或粘贴中文 / 英文（最多 5000 字），Ctrl+Enter 翻译"
+                            TextChanged="TranslateInput_TextChanged" PreviewKeyDown="TranslateInput_PreviewKeyDown" />
+                <DockPanel Grid.Row="1" Margin="0,8,0,0" LastChildFill="False">
+                    <ComboBox x:Name="DirectionBox" DockPanel.Dock="Left" Width="114" VerticalAlignment="Center"
+                              SelectedValuePath="Tag" SelectedValue="{Binding TranslationDirection, Mode=TwoWay}" ToolTip="翻译方向">
+                        <ComboBoxItem Content="自动检测" Tag="{x:Static tr:TranslationDirection.Auto}" />
+                        <ComboBoxItem Content="英 → 中" Tag="{x:Static tr:TranslationDirection.EnToZh}" />
+                        <ComboBoxItem Content="中 → 英" Tag="{x:Static tr:TranslationDirection.ZhToEn}" />
+                    </ComboBox>
+                    <ui:Button DockPanel.Dock="Left" Margin="4,0,0,0" Width="34" Height="34" Padding="0"
+                               Appearance="Transparent" BorderThickness="0" ToolTip="互换：把译文放回输入框并反向翻译"
+                               Click="Swap_Click" Icon="{ui:SymbolIcon ArrowSwap24}" />
+                    <ComboBox DockPanel.Dock="Left" Width="134" Margin="4,0,0,0" VerticalAlignment="Center"
+                              SelectedValuePath="Tag" SelectedValue="{Binding TranslationEngine, Mode=TwoWay}" ToolTip="翻译引擎">
+                        <ComboBoxItem Content="微软免费翻译" Tag="{x:Static tr:TranslationEngine.Microsoft}" />
+                        <ComboBoxItem Content="DeepSeek（付费）" Tag="{x:Static tr:TranslationEngine.DeepSeek}" />
+                    </ComboBox>
+                    <ui:Button DockPanel.Dock="Right" Appearance="Primary" Content="翻译" Click="Translate_Click" />
+                    <TextBlock x:Name="CountText" DockPanel.Dock="Right" Margin="0,0,10,0" VerticalAlignment="Center"
+                               Style="{StaticResource SecondaryText}" />
+                </DockPanel>
+                <TextBlock x:Name="EngineNote" Grid.Row="2" Margin="2,8,2,8" Style="{StaticResource SecondaryText}" />
+                <Border Grid.Row="3" Style="{StaticResource CardBorder}" Padding="0" Margin="0">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,14,18,14">
+                        <Grid>
+                            <TextBlock x:Name="TranslateEmpty" Style="{StaticResource SecondaryText}" FontSize="13"
+                                       Text="译文会显示在这里。全文会发送到所选的翻译服务，首次使用前会先征得你的同意。" />
+                            <views:TranslationCard x:Name="MainTransCard" />
+                        </Grid>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
 
             <!-- Suggestions dropdown -->
             <Border x:Name="SuggestPanel" VerticalAlignment="Top" CornerRadius="8" BorderThickness="1" Padding="4"

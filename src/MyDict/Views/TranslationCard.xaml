@@ -1,0 +1,41 @@
+<UserControl x:Class="MyDict.Views.TranslationCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <StackPanel>
+        <!-- Source preview (popup only) -->
+        <TextBlock x:Name="SourceText" Style="{StaticResource SecondaryText}" FontSize="12" Margin="0,0,0,8"
+                   MaxHeight="54" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+
+        <!-- Loading -->
+        <StackPanel x:Name="LoadingPanel" Orientation="Horizontal" Margin="0,6" Visibility="Collapsed">
+            <ui:ProgressRing IsIndeterminate="True" Width="18" Height="18" Margin="0,0,10,0" />
+            <TextBlock x:Name="LoadingText" Style="{StaticResource PrimaryText}" FontSize="13" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Result -->
+        <StackPanel x:Name="ResultPanel" Visibility="Collapsed">
+            <DockPanel>
+                <ui:Button DockPanel.Dock="Right" VerticalAlignment="Top" Appearance="Transparent" BorderThickness="0"
+                           Padding="6" ToolTip="复制译文" Click="Copy_Click" Icon="{ui:SymbolIcon Copy20}" />
+                <TextBox x:Name="ResultText" Style="{x:Null}" IsReadOnly="True" TextWrapping="Wrap"
+                         BorderThickness="0" Background="Transparent" Padding="0" FontSize="15"
+                         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                         SelectionBrush="{DynamicResource AccentFillColorDefaultBrush}" />
+            </DockPanel>
+            <TextBlock x:Name="WarningText" Style="{StaticResource SecondaryText}" Margin="0,6,0,0"
+                       Foreground="{DynamicResource SystemFillColorCautionBrush}" Visibility="Collapsed" />
+            <TextBlock x:Name="InfoText" Style="{StaticResource SecondaryText}" Margin="0,8,0,0" />
+        </StackPanel>
+
+        <!-- Message / confirmation -->
+        <StackPanel x:Name="MessagePanel" Visibility="Collapsed">
+            <TextBlock x:Name="MessageTitle" FontSize="15" FontWeight="SemiBold" Style="{StaticResource PrimaryText}" Margin="0,0,0,6" />
+            <TextBlock x:Name="MessageBody" Style="{StaticResource PrimaryText}" FontSize="13" LineHeight="20" />
+            <WrapPanel Margin="0,10,0,0">
+                <ui:Button x:Name="PrimaryButton" Appearance="Primary" Margin="0,0,8,4" Click="Primary_Click" />
+                <ui:Button x:Name="SecondaryButton" Margin="0,0,8,4" Click="Secondary_Click" />
+            </WrapPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>
